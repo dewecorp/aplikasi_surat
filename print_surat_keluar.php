@@ -31,11 +31,16 @@ if (!$surat) {
     exit("Surat tidak ditemukan");
 }
 $format_nomor_cetak = sims_get_format_nomor($conn, 'format_nomor_surat', sims_default_format_nomor('keluar', $conn));
-$seq_cetak = sims_extract_nomor_surat($no_surat_cetak, $format_nomor_cetak, $surat['tgl_surat']);
-if ($seq_cetak <= 0 && preg_match('/^(\d+)\//', $no_surat_cetak, $m_cetak)) {
+// Ambil nomor urut dari nomor database, bukan dari variabel nomor cetak yang belum dibuat.
+$nomor_database = trim((string)$surat['no_surat']);
+$seq_cetak = sims_extract_nomor_surat($nomor_database, $format_nomor_cetak, $surat['tgl_surat']);
+if ($seq_cetak <= 0 && preg_match('/^(\d+)\//', $nomor_database, $m_cetak)) {
     $seq_cetak = (int)$m_cetak[1];
 }
-$no_surat_cetak = sims_render_nomor_surat($format_nomor_cetak, $seq_cetak, $surat['tgl_surat']);
+// Jika nomor lama valid, format ulang. Jika gagal baca, pakai nomor database apa adanya.
+$no_surat_cetak = $seq_cetak > 0
+    ? sims_render_nomor_surat($format_nomor_cetak, $seq_cetak, $surat['tgl_surat'])
+    : $nomor_database;
 
 $nama_madrasah_body = ucwords(strtolower($setting['nama_madrasah'] ?? ''));
 $nama_madrasah_body = preg_replace_callback('/\bmi\b/i', function () {
