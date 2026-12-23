@@ -25,14 +25,24 @@ if ($conn) {
 }
 
 // Base URL
-$protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') ? 'https' : 'http';
+// Deteksi HTTPS yang konsisten untuk cookie sesi dan redirect (termasuk di balik reverse proxy/CDN).
+$https_request = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+    || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string)$_SERVER['REQUEST_SCHEME']) === 'https')
+    || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+    || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https')
+    || (isset($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_SSL']) === 'on')
+    || (isset($_SERVER['HTTP_CF_VISITOR']) && stripos((string)$_SERVER['HTTP_CF_VISITOR'], 'https') !== false);
+$protocol = $https_request ? 'https' : 'http';
 $host_url = isset($_SERVER['HTTP_HOST']) ? (string)$_SERVER['HTTP_HOST'] : '';
 $app_url = getenv('APP_URL') ?: '';
 if ($app_url && filter_var($app_url, FILTER_VALIDATE_URL)) {
     $base_url = rtrim($app_url, '/') . '/';
 } elseif ($host_url !== '') {
     $script_dir = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', dirname((string)$_SERVER['SCRIPT_NAME'])) : '';
-    $script_dir = trim($script_dir, '/');
+    $script_dir = trim(rawurldecode($script_dir), '/');
+    if (strpos($script_dir, ':') !== false || stripos($script_dir, 'laragon/www') !== false) {
+        $script_dir = '';
+    }
     $base_path = ($script_dir !== '' && $script_dir !== '.') ? '/' . $script_dir : '';
     $base_url = $protocol . '://' . $host_url . $base_path . '/';
 } else {

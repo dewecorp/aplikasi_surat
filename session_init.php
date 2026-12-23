@@ -6,8 +6,13 @@ if (session_status() == PHP_SESSION_NONE) {
     // Samakan umur session PHP di server agar tidak terhapus lebih cepat dari aturan idle aplikasi.
     @ini_set('session.gc_maxlifetime', (string)$timeout_duration);
 
-    // Deteksi HTTPS yang lebih aman (cegah false positive pada beberapa konfigurasi server)
-    $secure = isset($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) === 'on';
+    // Deteksi HTTPS yang konsisten untuk cookie sesi (termasuk di balik reverse proxy/CDN).
+    $secure = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+        || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string)$_SERVER['REQUEST_SCHEME']) === 'https')
+        || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https')
+        || (isset($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_SSL']) === 'on')
+        || (isset($_SERVER['HTTP_CF_VISITOR']) && stripos((string)$_SERVER['HTTP_CF_VISITOR'], 'https') !== false);
 
     // Konfigurasi Keamanan Sesi dengan Kompatibilitas Versi PHP
     if (PHP_VERSION_ID >= 70300) {

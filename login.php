@@ -30,10 +30,12 @@ if (isset($_POST['login'])) {
             
             // Log Activity
             log_activity($user['id'], 'login', 'Login ke sistem');
-            
-            $welcome_text = "Selamat Datang, " . $user['nama'];
-            $redirect_url = $base_url;
-            $login_success = true;
+
+            // Simpan sesi sebelum redirect agar tidak hilang di hosting dengan output buffering/proxy.
+            $_SESSION['success'] = "Selamat Datang, " . $user['nama'];
+            session_write_close();
+            header("Location: " . $base_url);
+            exit();
         } else {
             $error = "Password salah!";
         }
@@ -110,6 +112,9 @@ if (isset($_POST['login'])) {
                                         <h1 class="h4 text-gray-900 mb-2">SISTEM MANAJEMEN SURAT</h1>
                                         <p class="mb-4 text-gray-800 font-weight-bold"><?php echo $nama_sekolah; ?></p>
                                     </div>
+                                    <?php if (!empty($error)): ?>
+                                        <div class="alert alert-danger py-2 small"><?php echo htmlspecialchars($error); ?></div>
+                                    <?php endif; ?>
                                     <form class="user" id="sign_in" method="POST">
                                         <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
                                         <div class="form-group">
@@ -194,25 +199,6 @@ if (isset($_POST['login'])) {
             });
         </script>
         <?php unset($_SESSION['success']); ?>
-    <?php endif; ?>
-
-    <?php if (isset($login_success) && $login_success): ?>
-        <script>
-            $(document).ready(function() {
-                swal({
-                    title: "Berhasil!",
-                    text: "<?php echo $welcome_text; ?>",
-                    type: "success",
-                    showConfirmButton: false,
-                    timer: 1200
-                }, function() {
-                    window.location.href = "<?php echo $redirect_url; ?>";
-                });
-                setTimeout(function() {
-                    window.location.href = "<?php echo $redirect_url; ?>";
-                }, 1400);
-            });
-        </script>
     <?php endif; ?>
 
     <script>
