@@ -156,7 +156,7 @@ try {
 
     // Salin file ke root aplikasi, kecuali data lokal yang wajib tetap aman.
     // config.php dan file database sengaja dilindungi agar update tidak menimpa konfigurasi/data database.
-    $protected_items = ['uploads', 'temp_update', 'backups', 'config.php', 'config_local.php', 'database.sql', 'session_init.php', 'update_log.txt', '.htaccess'];
+    $protected_items = ['uploads', 'temp_update', 'backups', 'sessions', 'config.php', 'config_local.php', 'database.sql', 'session_init.php', 'update_log.txt', '.htaccess'];
     $success_count = 0;
     $skip_count = 0;
 

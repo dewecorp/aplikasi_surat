@@ -6,3 +6,4 @@ simad_sync_state.json
 *.zip
 *.sql
 *.bat
+sessions/

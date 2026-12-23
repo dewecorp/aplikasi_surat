@@ -4,6 +4,9 @@ Options -MultiViews -Indexes +FollowSymLinks
 
 RewriteEngine On
 
+# Blokir akses langsung folder penyimpanan sesi.
+RewriteRule ^sessions(?:/|$) - [F,L]
+
 # Perbaiki jika URL terlanjur berisi path filesystem Windows (Laragon)
 RewriteCond %{REQUEST_METHOD} =GET [OR]
 RewriteCond %{REQUEST_METHOD} =HEAD

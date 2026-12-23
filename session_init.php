@@ -5,6 +5,23 @@ if (session_status() == PHP_SESSION_NONE) {
 
     // Samakan umur session PHP di server agar tidak terhapus lebih cepat dari aturan idle aplikasi.
     @ini_set('session.gc_maxlifetime', (string)$timeout_duration);
+    @ini_set('session.gc_probability', '1');
+    @ini_set('session.gc_divisor', '100');
+
+    // Folder sesi khusus aplikasi agar tidak ikut dibersihkan GC sesi aplikasi lain di hosting.
+    $session_dir = __DIR__ . '/sessions';
+    if (!is_dir($session_dir)) {
+        @mkdir($session_dir, 0700, true);
+    }
+    if (!is_dir($session_dir) || !is_writable($session_dir)) {
+        $session_dir = rtrim(sys_get_temp_dir(), '/\\') . '/sims_ok_sessions_' . substr(md5(__DIR__), 0, 12);
+        if (!is_dir($session_dir)) {
+            @mkdir($session_dir, 0700, true);
+        }
+    }
+    if (is_dir($session_dir) && is_writable($session_dir)) {
+        @session_save_path($session_dir);
+    }
 
     // Deteksi HTTPS yang konsisten untuk cookie sesi (termasuk di balik reverse proxy/CDN).
     $secure = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
@@ -18,7 +35,7 @@ if (session_status() == PHP_SESSION_NONE) {
     if (PHP_VERSION_ID >= 70300) {
         // PHP 7.3+ mendukung parameter array (termasuk SameSite)
         session_set_cookie_params([
-            'lifetime' => 0,
+            'lifetime' => $timeout_duration,
             'path' => '/',
             'domain' => '',
             'secure' => $secure,
@@ -27,7 +44,7 @@ if (session_status() == PHP_SESSION_NONE) {
         ]);
     } else {
         // Fallback untuk PHP versi lama (< 7.3)
-        session_set_cookie_params(0, '/', '', $secure, true);
+        session_set_cookie_params($timeout_duration, '/', '', $secure, true);
     }
     
     // Set nama session unik untuk mencegah konflik
@@ -53,8 +70,21 @@ if (session_status() == PHP_SESSION_NONE) {
                 exit();
             }
         }
-        // Update last activity time
+        // Update last activity time dan perpanjang cookie sesi (sliding 2 jam).
         $_SESSION['last_activity'] = time();
+        $cookie_expire = time() + $timeout_duration;
+        if (PHP_VERSION_ID >= 70300) {
+            @setcookie(session_name(), session_id(), [
+                'expires' => $cookie_expire,
+                'path' => '/',
+                'domain' => '',
+                'secure' => $secure,
+                'httponly' => true,
+                'samesite' => 'Lax'
+            ]);
+        } else {
+            @setcookie(session_name(), session_id(), $cookie_expire, '/', '', $secure, true);
+        }
     }
 }
 ?>
