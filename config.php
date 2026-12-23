@@ -73,13 +73,33 @@ function to_romawi($number) {
     return $returnValue;
 }
 
-// Pastikan kolom singkatan (singkatan sekolah) dan kolom format nomor surat tersedia (migrasi otomatis).
-foreach (['singkatan' => 'varchar(255) DEFAULT NULL', 'format_nomor_surat' => 'varchar(255) DEFAULT NULL', 'format_nomor_sk' => 'varchar(255) DEFAULT NULL'] as $col_name => $col_def) {
-    $q_col = @mysqli_query($conn, "SHOW COLUMNS FROM pengaturan LIKE '$col_name'");
-    if ($q_col && mysqli_num_rows($q_col) === 0) {
-        @mysqli_query($conn, "ALTER TABLE pengaturan ADD COLUMN `$col_name` $col_def");
+// Migrasi otomatis tabel pengaturan. Tidak perlu menjalankan SQL manual di hosting.
+function sims_ensure_pengaturan_schema($conn) {
+    $q_table = @mysqli_query($conn, "SHOW TABLES LIKE 'pengaturan'");
+    if (!$q_table || mysqli_num_rows($q_table) === 0) {
+        return false;
     }
+
+    $columns = [
+        'singkatan' => "VARCHAR(255) NULL AFTER nama_madrasah",
+        'format_nomor_surat' => "VARCHAR(255) NULL AFTER singkatan",
+        'format_nomor_sk' => "VARCHAR(255) NULL AFTER format_nomor_surat",
+    ];
+
+    foreach ($columns as $column => $definition) {
+        $q_column = @mysqli_query($conn, "SHOW COLUMNS FROM `pengaturan` LIKE '$column'");
+        if ($q_column && mysqli_num_rows($q_column) === 0) {
+            if (!@mysqli_query($conn, "ALTER TABLE `pengaturan` ADD COLUMN `$column` $definition")) {
+                error_log("Migrasi pengaturan gagal menambah kolom $column: " . mysqli_error($conn));
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
+
+sims_ensure_pengaturan_schema($conn);
 
 // Ambil singkatan sekolah dari pengaturan (jangan hardcode).
 function sims_get_singkatan($conn) {
