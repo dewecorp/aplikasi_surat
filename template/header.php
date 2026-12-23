@@ -6,10 +6,10 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 // Get Data Sekolah
-$q_instansi = mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
-$instansi = mysqli_fetch_assoc($q_instansi);
-$nama_sekolah = $instansi['nama_madrasah'];
-$logo_sekolah = $instansi['logo'];
+$q_instansi = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
+$instansi = $q_instansi ? (mysqli_fetch_assoc($q_instansi) ?: []) : [];
+$nama_sekolah = $instansi['nama_madrasah'] ?? '';
+$logo_sekolah = $instansi['logo'] ?? '';
 $sims_jml_guru = 0;
 $sims_jml_surat_masuk = 0;
 $sims_jml_surat_keluar = 0;

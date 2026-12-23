@@ -10,12 +10,17 @@ if (strtolower(trim($_SESSION['role'])) != 'admin') {
 }
 
 // Check if data exists, if not create default
-$check = mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
-if (mysqli_num_rows($check) == 0) {
-    mysqli_query($conn, "INSERT INTO pengaturan (nama_yayasan, nama_madrasah) VALUES ('Yayasan', 'Madrasah')");
-    $check = mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
+$check = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
+if (!$check) {
+    $data = [];
+    $_SESSION['error'] = 'Tabel pengaturan belum siap: ' . mysqli_error($conn);
+} else {
+    if (mysqli_num_rows($check) == 0) {
+        @mysqli_query($conn, "INSERT INTO pengaturan (nama_yayasan, nama_madrasah) VALUES ('Yayasan', 'Madrasah')");
+        $check = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
+    }
+    $data = $check ? (mysqli_fetch_assoc($check) ?: []) : [];
 }
-$data = mysqli_fetch_assoc($check);
 
 // Ambil data guru untuk dropdown kepala madrasah
 $guru_query = mysqli_query($conn, "SELECT id, nama FROM guru ORDER BY nama ASC");

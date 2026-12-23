@@ -11,6 +11,8 @@ $user = getenv('DB_USER') ?: ($is_local ? 'root' : 'kvzveyrg_sims');
 $pass = getenv('DB_PASS') ?: ($is_local ? '' : 'sultanfattah25');
 $db   = getenv('DB_NAME') ?: ($is_local ? 'sims' : 'kvzveyrg_sims');
 
+// Hosting sering aktifkan mysqli exception. Matikan agar migrasi otomatis tidak memutus halaman.
+mysqli_report(MYSQLI_REPORT_OFF);
 $conn = mysqli_connect($host, $user, $pass, $db);
 
 if (!$conn) {
