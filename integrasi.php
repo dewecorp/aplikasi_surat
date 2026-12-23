@@ -211,7 +211,7 @@ $csrf = generate_csrf_token();
                         <a class="btn btn-info" href="integrasi.php?test_inbound=1&csrf_token=<?php echo $csrf; ?>"><i class="fas fa-plug"></i> TES KONEKSI</a>
                     </form>
                     <hr>
-                    <form method="POST" onsubmit="return confirm('Jalankan sinkron guru sekarang?');">
+                    <form method="POST" onsubmit="return simsConfirmSubmit(this, 'Jalankan sinkron guru sekarang?', 'Data guru akan disinkronkan dari SIMAD.', 'Ya, Sinkronkan!', '#28a745');">
                         <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
                         <input type="hidden" name="aksi" value="sync_now">
                         <button class="btn btn-success" type="submit"><i class="fas fa-sync"></i> SINKRON SEKARANG</button>
@@ -247,7 +247,7 @@ $csrf = generate_csrf_token();
                         </div>
                         <button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> SIMPAN</button>
                     </form>
-                    <form method="POST" class="mt-2" onsubmit="return confirm('Generate key baru? Key lama di web lain harus diupdate.');">
+                    <form method="POST" class="mt-2" onsubmit="return simsConfirmSubmit(this, 'Generate key baru?', 'Key lama di web lain harus diupdate.', 'Ya, Generate!', '#f6a623');">
                         <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
                         <input type="hidden" name="aksi" value="regen_key">
                         <button class="btn btn-warning btn-sm" type="submit"><i class="fas fa-key"></i> GENERATE KEY BARU</button>
@@ -283,7 +283,7 @@ $csrf = generate_csrf_token();
                     <td class="text-nowrap">
                         <a class="btn btn-info btn-sm" href="integrasi.php?test=<?php echo (int)$e['id']; ?>&csrf_token=<?php echo $csrf; ?>">Tes</a>
                         <form method="POST" style="display:inline"><input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>"><input type="hidden" name="aksi" value="toggle_endpoint"><input type="hidden" name="id" value="<?php echo (int)$e['id']; ?>"><button class="btn btn-secondary btn-sm" type="submit">On/Off</button></form>
-                        <form method="POST" style="display:inline" onsubmit="return confirm('Hapus endpoint?');"><input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>"><input type="hidden" name="aksi" value="del_endpoint"><input type="hidden" name="id" value="<?php echo (int)$e['id']; ?>"><button class="btn btn-danger btn-sm" type="submit">Hapus</button></form>
+                        <form method="POST" style="display:inline" onsubmit="return simsConfirmSubmit(this, 'Hapus endpoint?', 'Endpoint yang dihapus tidak dapat dikembalikan.', 'Ya, Hapus!', '#DD6B55');"><input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>"><input type="hidden" name="aksi" value="del_endpoint"><input type="hidden" name="id" value="<?php echo (int)$e['id']; ?>"><button class="btn btn-danger btn-sm" type="submit">Hapus</button></form>
                     </td>
                 </tr>
                 <?php endforeach; ?>
@@ -296,6 +296,23 @@ $csrf = generate_csrf_token();
 </div>
 
 <script>
+function simsConfirmSubmit(form, title, text, confirmText, color) {
+    swal({
+        title: title,
+        text: text,
+        type: "warning",
+        showCancelButton: true,
+        confirmButtonColor: color || "#3085d6",
+        confirmButtonText: confirmText || "Ya, Lanjutkan!",
+        cancelButtonText: "Batal",
+        closeOnConfirm: false
+    }, function (isConfirm) {
+        if (isConfirm) {
+            form.submit();
+        }
+    });
+    return false;
+}
 function simsCopyDone(btn, ok, msg) {
     if (btn) {
         var orig = btn.getAttribute('data-orig') || btn.innerHTML;
