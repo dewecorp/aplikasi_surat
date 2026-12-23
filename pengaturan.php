@@ -20,6 +20,9 @@ if (!$check) {
         $check = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
     }
     $data = $check ? (mysqli_fetch_assoc($check) ?: []) : [];
+if (empty($data['singkatan'])) {
+    $data['singkatan'] = sims_get_singkatan($conn);
+}
 }
 
 // Ambil data guru untuk dropdown kepala madrasah

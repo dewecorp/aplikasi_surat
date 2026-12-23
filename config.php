@@ -103,18 +103,39 @@ function sims_ensure_pengaturan_schema($conn) {
 
 sims_ensure_pengaturan_schema($conn);
 
-// Ambil singkatan sekolah dari pengaturan (jangan hardcode).
+// Singkatan sekolah. Ambil dari pengaturan; jika kosong, bentuk otomatis dari nama sekolah.
+function sims_buat_singkatan_sekolah($nama) {
+    $nama = strtoupper(trim((string)$nama));
+    $nama = preg_replace('/[^A-Z0-9]+/', ' ', $nama);
+    $kata = preg_split('/\s+/', trim($nama), -1, PREG_SPLIT_NO_EMPTY);
+    if (!$kata) {
+        return '';
+    }
+    $hasil = [];
+    foreach ($kata as $i => $word) {
+        // MI/SD/MTs tetap sebagai identitas sekolah.
+        if ($i === 0 || !in_array($word, ['DAN', 'DI', 'KE', 'DARI', 'ISLAM', 'NEGERI', 'SWASTA'], true)) {
+            $hasil[] = $word === 'MI' ? 'MI' : substr($word, 0, 1);
+        }
+    }
+    return implode('', $hasil);
+}
+
 function sims_get_singkatan($conn) {
     $q = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
     if ($q && ($r = mysqli_fetch_assoc($q))) {
-        if (isset($r['singkatan'])) {
-            $v = trim((string)$r['singkatan']);
-            if ($v !== '') {
-                return $v;
-            }
+        $v = isset($r['singkatan']) ? trim((string)$r['singkatan']) : '';
+        if ($v !== '') {
+            return $v;
         }
+        $auto = sims_buat_singkatan_sekolah($r['nama_madrasah'] ?? '');
+        if ($auto !== '' && sims_column_exists($conn, 'singkatan')) {
+            $safe = mysqli_real_escape_string($conn, $auto);
+            @mysqli_query($conn, "UPDATE pengaturan SET singkatan='$safe' WHERE id='" . (int)($r['id'] ?? 0) . "'");
+        }
+        return $auto;
     }
-    return null;
+    return '';
 }
 
 // Cek apakah kolom tertentu tersedia di tabel (toleransi jika kolom belum ada).
@@ -124,13 +145,23 @@ function sims_column_exists($conn, $col) {
 }
 
 function sims_default_format_nomor($jenis = 'keluar', $conn = null) {
-    $abbrev = $conn ? sims_get_singkatan($conn) : null;
-    if ($abbrev === null || $abbrev === '') {
-        return $jenis === 'sk' ? '{nomor}/SK/{romawi}/{tahun}' : '{nomor}/{romawi}/{tahun}';
-    }
+    $abbrev = $conn ? sims_get_singkatan($conn) : '';
     return $jenis === 'sk'
         ? '{nomor}/' . $abbrev . '/SK/{romawi}/{tahun}'
         : '{nomor}/' . $abbrev . '/{romawi}/{tahun}';
+}
+
+function sims_apply_school_abbreviation($format, $conn) {
+    $abbrev = sims_get_singkatan($conn);
+    $format = trim((string)$format);
+    if ($format === '') {
+        return sims_default_format_nomor('keluar', $conn);
+    }
+    // Format lama {nomor}/{romawi}/{tahun}: sisipkan singkatan sebelum bulan.
+    if (preg_match('/^\{nomor(?::\d{1,2})?\}\/\{romawi\}\/\{tahun\}$/i', $format)) {
+        $format = preg_replace('/\/(?=\{romawi\})/i', '/' . $abbrev, $format, 1);
+    }
+    return $format;
 }
 
 function sims_normalize_format_nomor($format, $default = null) {
@@ -146,6 +177,8 @@ function sims_normalize_format_nomor($format, $default = null) {
 }
 
 function sims_render_nomor_surat($format, $nomor, $tgl_surat) {
+    global $conn;
+    $format = sims_apply_school_abbreviation($format, $conn);
     $format = sims_normalize_format_nomor($format);
     $ts = strtotime((string)$tgl_surat);
     if ($ts === false) {
