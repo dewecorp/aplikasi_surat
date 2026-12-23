@@ -43,7 +43,28 @@ if (isset($_POST['update'])) {
     $format_nomor_surat = mysqli_real_escape_string($conn, sims_normalize_format_nomor($_POST['format_nomor_surat'] ?? '', sims_default_format_nomor('keluar', $conn)));
     $format_nomor_sk = mysqli_real_escape_string($conn, sims_normalize_format_nomor($_POST['format_nomor_sk'] ?? '', sims_default_format_nomor('sk', $conn)));
 
-    $query_str = "UPDATE pengaturan SET nama_yayasan='$nama_yayasan', nama_madrasah='$nama_madrasah', alamat='$alamat', email='$email', website='$website', kepala_madrasah='$kepala_madrasah', nama_aplikasi='$nama_aplikasi', ttd_tipe='$ttd_tipe', singkatan='$singkatan', format_nomor_surat='$format_nomor_surat', format_nomor_sk='$format_nomor_sk'";
+    $set_values = [
+        'nama_yayasan' => $nama_yayasan,
+        'nama_madrasah' => $nama_madrasah,
+        'alamat' => $alamat,
+        'email' => $email,
+        'website' => $website,
+        'kepala_madrasah' => $kepala_madrasah,
+        'nama_aplikasi' => $nama_aplikasi,
+        'ttd_tipe' => $ttd_tipe,
+        'singkatan' => $singkatan,
+        'format_nomor_surat' => $format_nomor_surat,
+        'format_nomor_sk' => $format_nomor_sk,
+    ];
+    $set_clause = [];
+    foreach ($set_values as $col => $val) {
+        if (sims_column_exists($conn, $col)) {
+            $set_clause[] = "`$col`='"
+                . mysqli_real_escape_string($conn, $val)
+                . "'";
+        }
+    }
+    $query_str = "UPDATE pengaturan SET " . implode(', ', $set_clause) . " WHERE id='$id'";
 
     $allowed_ext = ['jpg', 'jpeg', 'png', 'gif'];
 

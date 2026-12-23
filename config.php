@@ -83,14 +83,22 @@ foreach (['singkatan' => 'varchar(255) DEFAULT NULL', 'format_nomor_surat' => 'v
 
 // Ambil singkatan sekolah dari pengaturan (jangan hardcode).
 function sims_get_singkatan($conn) {
-    $q = @mysqli_query($conn, "SELECT singkatan FROM pengaturan LIMIT 1");
+    $q = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
     if ($q && ($r = mysqli_fetch_assoc($q))) {
-        $v = isset($r['singkatan']) ? trim((string)$r['singkatan']) : '';
-        if ($v !== '') {
-            return $v;
+        if (isset($r['singkatan'])) {
+            $v = trim((string)$r['singkatan']);
+            if ($v !== '') {
+                return $v;
+            }
         }
     }
     return null;
+}
+
+// Cek apakah kolom tertentu tersedia di tabel (toleransi jika kolom belum ada).
+function sims_column_exists($conn, $col) {
+    $q = @mysqli_query($conn, "SHOW COLUMNS FROM pengaturan LIKE '$col'");
+    return $q && mysqli_num_rows($q) > 0;
 }
 
 function sims_default_format_nomor($jenis = 'keluar', $conn = null) {
