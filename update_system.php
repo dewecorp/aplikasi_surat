@@ -121,7 +121,7 @@ try {
     }
 
     if ($zip_content === false || empty($zip_content)) {
-        throw new Exception('Gagal mengunduh file update. Hosting mungkin memblokir akses keluar ke github.com. Pastikan cURL aktif atau allow_url_fopen = On.');
+        throw new Exception('Gagal mengunduh file update. Hosting mungkin memblokir akses keluar ke server pembaruan. Pastikan cURL aktif atau allow_url_fopen = On.');
     }
 
     if (file_put_contents($zip_file, $zip_content) === false) {
@@ -155,14 +155,14 @@ try {
     $source_dir = $extracted_folders[0];
 
     // Salin file ke root aplikasi, kecuali data lokal yang wajib tetap aman.
-    // config.php sengaja tidak dilindungi agar perubahan konfigurasi ikut terpasang.
-    $protected_items = ['uploads', 'temp_update', 'config_local.php', 'session_init.php', 'update_log.txt'];
+    // config.php dan file database sengaja dilindungi agar update tidak menimpa konfigurasi/data database.
+    $protected_items = ['uploads', 'temp_update', 'backups', 'config.php', 'config_local.php', 'database.sql', 'session_init.php', 'update_log.txt', '.htaccess'];
     $success_count = 0;
     $skip_count = 0;
 
     copyDirectory($source_dir, __DIR__, $protected_items, $success_count, $skip_count);
     log_update('Copy selesai. ' . $success_count . ' file diupdate, ' . $skip_count . ' dilewati.');
-    log_update('config.php ikut ditimpa dari paket update.');
+    log_update('config.php, database, backups, uploads, dan session_init.php dilindungi dari update.');
 
     // Bersihkan temp
     deleteDirectory($temp_dir);
@@ -172,7 +172,7 @@ try {
         log_activity(
             (int)($_SESSION['user_id'] ?? 0),
             'update_system',
-            'Update sistem dari GitHub: ' . $success_count . ' file diperbarui, ' . $skip_count . ' dilewati'
+            'Update sistem dari paket pembaruan: ' . $success_count . ' file diperbarui, ' . $skip_count . ' dilewati'
         );
     }
 
@@ -199,6 +199,15 @@ function copyDirectory($src, $dst, $protected, &$success_count, &$skip_count) {
         if (in_array($item, $protected, true)) {
             $skip_count++;
             continue;
+        }
+
+        // Jangan pernah menimpa file database/arsip/script dari paket update.
+        if (!is_dir($src_path)) {
+            $ext = strtolower(pathinfo($item, PATHINFO_EXTENSION));
+            if (in_array($ext, ['sql', 'zip', 'bat', 'ps1'], true)) {
+                $skip_count++;
+                continue;
+            }
         }
 
         if (is_dir($src_path)) {

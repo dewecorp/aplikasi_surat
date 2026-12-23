@@ -480,7 +480,7 @@ $sims_app_url = htmlspecialchars($sims_app_raw_url, ENT_QUOTES, 'UTF-8');
                 function doUpdateSystem() {
                     swal({
                         title: "Update Sistem",
-                        text: "Sistem akan mengunduh dan memperbarui file dari GitHub. config.php ikut ditimpa dari paket update. Folder uploads dan session_init.php tidak akan terpengaruh. Lanjutkan?",
+                        text: "Sistem akan mengunduh dan memperbarui file aplikasi dari paket pembaruan terbaru. config.php, database, folder backups, uploads, dan session_init.php tidak akan terpengaruh. Lanjutkan?",
                         type: "warning",
                         showCancelButton: true,
                         confirmButtonColor: "#3085d6",

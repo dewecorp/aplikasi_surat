@@ -1,11 +1,10 @@
-# Script Deploy & Backup SIMS
-# Menjalankan Git Commit, Push, dan Zip Backup
+# Script Commit & Push SIMS
+# File .zip, .sql, .bat tidak ikut commit/push (juga ada di .gitignore)
 
 $repoUrl = "https://github.com/dewecorp/aplikasi_surat.git"
-$backupFile = "backup_project.zip"
 $branch = "main"
 
-Write-Host "=== Memulai Proses Deploy & Backup ===" -ForegroundColor Cyan
+Write-Host "=== Memulai Proses Commit & Push ===" -ForegroundColor Cyan
 
 # 1. Cek & Inisialisasi Git
 if (-not (Test-Path ".git")) {
@@ -26,20 +25,15 @@ if ($LASTEXITCODE -ne 0) {
 
 # 3. Git Add & Commit
 Write-Host "Menambahkan file ke staging..."
-
-# Hapus file backup lama sebelum add agar tidak ikut ter-commit
-if (Test-Path $backupFile) {
-    Write-Host "Menghapus backup lama..."
-    Remove-Item $backupFile -Force
-}
-
 git add .
+git reset HEAD -- "*.zip" "*.sql" 2>$null | Out-Null
+git rm --cached --ignore-unmatch "*.bat" 2>$null | Out-Null
 
 $customMsg = Read-Host "Masukkan pesan commit (kosongkan untuk default timestamp)"
 $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 
 if ([string]::IsNullOrWhiteSpace($customMsg)) {
-    $message = "Backup & Update: $timestamp"
+    $message = "Update: $timestamp"
 } else {
     $message = "$customMsg ($timestamp)"
 }
@@ -51,13 +45,4 @@ git commit -m "$message"
 Write-Host "Mengirim ke GitHub ($repoUrl)..."
 git push -u origin $branch
 
-# 5. Buat Zip Backup (Overwrite)
-Write-Host "Membuat file backup zip..."
-# Ambil semua item kecuali folder .git dan file backup itu sendiri
-$items = Get-ChildItem -Path . -Exclude ".git", $backupFile
-
-# Compress-Archive dengan -Force akan menimpa file lama
-Compress-Archive -Path $items -DestinationPath $backupFile -Force
-
 Write-Host "=== Selesai! ===" -ForegroundColor Green
-Write-Host "Backup tersimpan di: $(Resolve-Path $backupFile)"
