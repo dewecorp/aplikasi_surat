@@ -1,8 +1,20 @@
 <?php
 include 'config.php';
 
-// Update semua nomor surat yang berformat SP ke SF
-$query = "UPDATE surat_keputusan SET no_surat = REPLACE(no_surat, '/MI.SP/', '/MI.SF/') WHERE no_surat LIKE '%/MI.SP/%'";
+// Ambil singkatan sekolah dari pengaturan (jangan hardcode)
+$abbrev = sims_get_singkatan($conn);
+if ($abbrev === null || $abbrev === '') {
+    $fmt = sims_get_format_nomor($conn, 'format_nomor_surat', null);
+    if (is_string($fmt) && preg_match('#^\{nomor\}/([^/]+)/#', $fmt, $m)) {
+        $abbrev = trim($m[1]);
+    }
+}
+if ($abbrev === null || $abbrev === '') {
+    $abbrev = '';
+}
+
+// Update semua nomor surat yang berformat SP ke format singkatan sekolah
+$query = "UPDATE surat_keputusan SET no_surat = REPLACE(no_surat, '/MI.SP/', '/" . $abbrev . "/') WHERE no_surat LIKE '%/MI.SP/%'";
 
 if (mysqli_query($conn, $query)) {
     $affected = mysqli_affected_rows($conn);

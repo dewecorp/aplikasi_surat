@@ -29,6 +29,9 @@ if ($lampiran_column === null) {
     }
 }
 
+// Format nomor surat dari Pengaturan
+$format_nomor_surat = sims_get_format_nomor($conn, 'format_nomor_surat', sims_default_format_nomor('keluar', $conn));
+
 // Handle Add
 if (isset($_POST['add'])) {
     if (!isset($_POST['csrf_token']) || !verify_csrf_token($_POST['csrf_token'])) {
@@ -140,23 +143,10 @@ if (isset($_POST['add'])) {
     foreach ($penerima_list as $penerima_name) {
         $penerima = mysqli_real_escape_string($conn, $penerima_name);
         
-        // Generate Nomor Surat
-        $tahun = date('Y', strtotime($tgl_surat));
-        $bulan = date('n', strtotime($tgl_surat));
-        $romawi = getRomawi($bulan);
-        
-        // Ambil nomor terakhir di tahun ini
-        $q_last = mysqli_query($conn, "SELECT no_surat FROM surat_keluar WHERE YEAR(tgl_surat) = '$tahun' ORDER BY id DESC LIMIT 1");
-        if (mysqli_num_rows($q_last) > 0) {
-            $last_data = mysqli_fetch_assoc($q_last);
-            $parts = explode('/', $last_data['no_surat']);
-            $last_no = intval($parts[0]);
-            $next_no = $last_no + 1;
-        } else {
-            $next_no = 1;
-        }
-        
-        $no_surat = sprintf('%03d', $next_no) . '/MI.SF/' . $romawi . '/' . $tahun;
+        // Generate Nomor Surat sesuai format dari Pengaturan, urutan otomatis per tahun
+        $next_no = sims_next_nomor_surat($conn, 'surat_keluar', $format_nomor_surat, $tgl_surat);
+        $no_surat = sims_render_nomor_surat($format_nomor_surat, $next_no, $tgl_surat);
+        $no_surat_sql = mysqli_real_escape_string($conn, $no_surat);
     
         $query = "INSERT INTO surat_keluar (
                     tgl_surat, no_surat, jenis_surat, perihal, penerima, 
@@ -165,7 +155,7 @@ if (isset($_POST['add'])) {
                     nis_siswa, tempat_lahir_siswa, tgl_lahir_siswa, jenis_kelamin_siswa,
                     kelas_siswa, nama_wali, pekerjaan_wali, alamat_wali, tujuan_pindah" . ($lampiran_column ? ", $lampiran_column" : "") . "
                   ) VALUES (
-                    '$tgl_surat', '$no_surat', '$jenis_surat', '$perihal', '$penerima', " . 
+                    '$tgl_surat', '$no_surat_sql', '$jenis_surat', '$perihal', '$penerima', " . 
                   ($acara_hari_tanggal ? "'$acara_hari_tanggal'" : "NULL") . ", " . 
                   ($acara_waktu ? "'$acara_waktu'" : "NULL") . ", " . 
                   ($acara_tempat ? "'$acara_tempat'" : "NULL") . ", " . 

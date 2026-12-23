@@ -73,6 +73,157 @@ function to_romawi($number) {
     return $returnValue;
 }
 
+// Pastikan kolom singkatan (singkatan sekolah) dan kolom format nomor surat tersedia (migrasi otomatis).
+foreach (['singkatan' => 'varchar(255) DEFAULT NULL', 'format_nomor_surat' => 'varchar(255) DEFAULT NULL', 'format_nomor_sk' => 'varchar(255) DEFAULT NULL'] as $col_name => $col_def) {
+    $q_col = @mysqli_query($conn, "SHOW COLUMNS FROM pengaturan LIKE '$col_name'");
+    if ($q_col && mysqli_num_rows($q_col) === 0) {
+        @mysqli_query($conn, "ALTER TABLE pengaturan ADD COLUMN `$col_name` $col_def");
+    }
+}
+
+// Ambil singkatan sekolah dari pengaturan (jangan hardcode).
+function sims_get_singkatan($conn) {
+    $q = @mysqli_query($conn, "SELECT singkatan FROM pengaturan LIMIT 1");
+    if ($q && ($r = mysqli_fetch_assoc($q))) {
+        $v = isset($r['singkatan']) ? trim((string)$r['singkatan']) : '';
+        if ($v !== '') {
+            return $v;
+        }
+    }
+    return null;
+}
+
+function sims_default_format_nomor($jenis = 'keluar', $conn = null) {
+    $abbrev = null;
+    if ($conn) {
+        $abbrev = sims_get_singkatan($conn);
+    }
+    if ($abbrev === null || $abbrev === '') {
+        // Fallback: ambil singkatan dari format_nomor_surat yang tersimpan.
+        $stored = null;
+        if ($conn) {
+            $stored = sims_get_format_nomor($conn, 'format_nomor_surat', null);
+        }
+        if (is_string($stored) && preg_match('#^\{nomor\}/([^/]+)/#', $stored, $m)) {
+            $abbrev = trim($m[1]);
+        }
+    }
+    if ($abbrev === null || $abbrev === '') {
+        // Tidak ada singkatan: default tanpa bagian singkatan.
+        return $jenis === 'sk' ? '{nomor}/SK/{romawi}/{tahun}' : '{nomor}/{romawi}/{tahun}';
+    }
+    return $jenis === 'sk'
+        ? '{nomor}/' . $abbrev . '/SK/{romawi}/{tahun}'
+        : '{nomor}/' . $abbrev . '/{romawi}/{tahun}';
+}
+
+function sims_normalize_format_nomor($format, $default = null) {
+    if ($default === null) {
+        global $conn;
+        $default = sims_default_format_nomor('keluar', isset($conn) ? $conn : null);
+    }
+    $format = trim((string)$format);
+    if ($format === '' || !preg_match('/\{nomor(?::\d{1,2})?\}/i', $format)) {
+        return $default;
+    }
+    return substr($format, 0, 255);
+}
+
+function sims_render_nomor_surat($format, $nomor, $tgl_surat) {
+    $format = sims_normalize_format_nomor($format);
+    $ts = strtotime((string)$tgl_surat);
+    if ($ts === false) {
+        $ts = time();
+    }
+    $bulan = (int)date('n', $ts);
+    $tahun = date('Y', $ts);
+    $romawi = to_romawi($bulan);
+
+    $result = preg_replace_callback('/\{nomor(?::(\d{1,2}))?\}/i', function ($m) use ($nomor) {
+        $pad = (isset($m[1]) && $m[1] !== '') ? max(1, (int)$m[1]) : 3;
+        return str_pad((string)((int)$nomor), $pad, '0', STR_PAD_LEFT);
+    }, $format);
+    $result = str_ireplace(['{romawi}', '{bulan}', '{tahun}'], [$romawi, sprintf('%02d', $bulan), $tahun], $result);
+
+    return $result;
+}
+
+function sims_extract_nomor_surat($no_surat, $format, $tgl_surat = null) {
+    $no_surat = trim((string)$no_surat);
+    $format = trim((string)$format);
+    if ($no_surat === '' || $format === '') {
+        return 0;
+    }
+
+    $parts = preg_split('/(\{nomor(?::\d{1,2})?\}|\{romawi\}|\{bulan\}|\{tahun\})/i', $format, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $regex = '';
+    $has_capture = false;
+    foreach ($parts as $part) {
+        if ($part === '') {
+            continue;
+        }
+        if (preg_match('/^\{nomor(?::\d{1,2})?\}$/i', $part)) {
+            if (!$has_capture) {
+                $regex .= '(\d+)';
+                $has_capture = true;
+            } else {
+                $regex .= '\d+';
+            }
+        } elseif (preg_match('/^\{romawi\}$/i', $part)) {
+            $regex .= '[IVXLCDM]+';
+        } elseif (preg_match('/^\{bulan\}$/i', $part)) {
+            $regex .= '\d{1,2}';
+        } elseif (preg_match('/^\{tahun\}$/i', $part)) {
+            $regex .= '\d{4}';
+        } else {
+            $regex .= preg_quote($part, '/');
+        }
+    }
+
+    if ($has_capture && preg_match('/^' . $regex . '$/i', $no_surat, $m)) {
+        return (int)$m[1];
+    }
+
+    // Fallback untuk data lama yang formatnya diawali nomor urut.
+    if (preg_match('/^(\d+)\//', $no_surat, $m)) {
+        return (int)$m[1];
+    }
+
+    return 0;
+}
+
+function sims_next_nomor_surat($conn, $table, $format, $tgl_surat) {
+    if (!in_array($table, ['surat_keluar', 'surat_keputusan'], true)) {
+        return 1;
+    }
+    $ts = strtotime((string)$tgl_surat);
+    if ($ts === false) {
+        $ts = time();
+    }
+    $tahun = mysqli_real_escape_string($conn, date('Y', $ts));
+    $max = 0;
+    $q = @mysqli_query($conn, "SELECT no_surat FROM `$table` WHERE YEAR(tgl_surat) = '$tahun'");
+    if ($q) {
+        while ($r = mysqli_fetch_assoc($q)) {
+            $n = sims_extract_nomor_surat($r['no_surat'], $format, $tgl_surat);
+            if ($n > $max) {
+                $max = $n;
+            }
+        }
+    }
+    return $max + 1;
+}
+
+function sims_get_format_nomor($conn, $field, $default) {
+    $q = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
+    if ($q && ($r = mysqli_fetch_assoc($q))) {
+        if (isset($r[$field]) && trim((string)$r[$field]) !== '') {
+            return trim((string)$r[$field]);
+        }
+    }
+    return $default;
+}
+
 // Function to properly format names with academic titles
 function properCaseName($name) {
     // Convert to lowercase first

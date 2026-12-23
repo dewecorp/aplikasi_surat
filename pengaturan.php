@@ -39,8 +39,11 @@ if (isset($_POST['update'])) {
     $kepala_madrasah = mysqli_real_escape_string($conn, $_POST['kepala_madrasah']);
     $nama_aplikasi = isset($_POST['nama_aplikasi']) ? mysqli_real_escape_string($conn, $_POST['nama_aplikasi']) : '';
     $ttd_tipe = isset($_POST['ttd_tipe']) ? mysqli_real_escape_string($conn, $_POST['ttd_tipe']) : 'image';
+    $singkatan = isset($_POST['singkatan']) ? mysqli_real_escape_string($conn, $_POST['singkatan']) : '';
+    $format_nomor_surat = mysqli_real_escape_string($conn, sims_normalize_format_nomor($_POST['format_nomor_surat'] ?? '', sims_default_format_nomor('keluar', $conn)));
+    $format_nomor_sk = mysqli_real_escape_string($conn, sims_normalize_format_nomor($_POST['format_nomor_sk'] ?? '', sims_default_format_nomor('sk', $conn)));
 
-    $query_str = "UPDATE pengaturan SET nama_yayasan='$nama_yayasan', nama_madrasah='$nama_madrasah', alamat='$alamat', email='$email', website='$website', kepala_madrasah='$kepala_madrasah', nama_aplikasi='$nama_aplikasi', ttd_tipe='$ttd_tipe'";
+    $query_str = "UPDATE pengaturan SET nama_yayasan='$nama_yayasan', nama_madrasah='$nama_madrasah', alamat='$alamat', email='$email', website='$website', kepala_madrasah='$kepala_madrasah', nama_aplikasi='$nama_aplikasi', ttd_tipe='$ttd_tipe', singkatan='$singkatan', format_nomor_surat='$format_nomor_surat', format_nomor_sk='$format_nomor_sk'";
 
     $allowed_ext = ['jpg', 'jpeg', 'png', 'gif'];
 
@@ -124,6 +127,39 @@ if (isset($_POST['update'])) {
                                             <input type="text" class="form-control" name="nama_aplikasi" value="<?php echo isset($data['nama_aplikasi']) ? htmlspecialchars($data['nama_aplikasi']) : ''; ?>" required>
                                         </div>
                                     </div>
+                                </div>
+                            </div>
+
+                            <div class="row clearfix">
+                                <div class="col-sm-6">
+                                    <label>Format Nomor Surat Keluar</label>
+                                    <div class="form-group">
+                                        <div class="form-line">
+                                            <input type="text" class="form-control" name="format_nomor_surat" maxlength="255" value="<?php echo htmlspecialchars(!empty($data['format_nomor_surat']) ? $data['format_nomor_surat'] : sims_default_format_nomor('keluar', $conn)); ?>" required>
+                                        </div>
+                                        <small class="text-muted">Placeholder: <code>{nomor}</code> (urut 001), <code>{nomor:4}</code> (4 digit), <code>{romawi}</code>, <code>{bulan}</code>, <code>{tahun}</code>. Contoh: <code>{nomor}/&lt;singkatan&gt;/{romawi}/{tahun}</code></small>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label>Format Nomor Surat Keputusan</label>
+                                    <div class="form-group">
+                                        <div class="form-line">
+                                            <input type="text" class="form-control" name="format_nomor_sk" maxlength="255" value="<?php echo htmlspecialchars(!empty($data['format_nomor_sk']) ? $data['format_nomor_sk'] : sims_default_format_nomor('sk', $conn)); ?>" required>
+                                        </div>
+                                        <small class="text-muted">Contoh: <code>{nomor}/&lt;singkatan&gt;/SK/{romawi}/{tahun}</code>. Nomor urut otomatis dilanjutkan per tahun.</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row clearfix">
+                                <div class="col-sm-6">
+                                    <label>Singkatan Sekolah</label>
+                                    <div class="form-group">
+                                        <div class="form-line">
+                                            <input type="text" class="form-control" name="singkatan" maxlength="255" value="<?php echo htmlspecialchars(!empty($data['singkatan']) ? $data['singkatan'] : (sims_get_singkatan($conn) ?: '')); ?>" placeholder="Singkatan sekolah">
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">Singkatan sekolah digunakan sebagai bagian format nomor surat default.</small>
                                 </div>
                             </div>
 

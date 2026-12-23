@@ -2,6 +2,9 @@
 require_once 'session_init.php';
 include 'config.php';
 
+// Format nomor surat keputusan dari Pengaturan
+$format_nomor_sk = sims_get_format_nomor($conn, 'format_nomor_sk', sims_default_format_nomor('sk', $conn));
+
 // Migration: Check and add created_at column if not exists
 $q_check_col = @mysqli_query($conn, "SHOW COLUMNS FROM surat_keputusan LIKE 'created_at'");
 if ($q_check_col && mysqli_num_rows($q_check_col) === 0) {
@@ -27,13 +30,11 @@ if (isset($_GET['sync_all'])) {
         $tahun_all = date('Y', strtotime($tgl_all));
         $romawi_all = to_romawi(date('n', strtotime($tgl_all)));
         
-        $no_parts_all = explode('/', $old_no_all);
-        if (count($no_parts_all) >= 4) {
-            $prefix_all = $no_parts_all[0];
-            $new_no_all = $prefix_all . '/MI.SF/SK/' . $romawi_all . '/' . $tahun_all;
-            
+        $seq_all = sims_extract_nomor_surat($old_no_all, $format_nomor_sk, $tgl_all);
+        if ($seq_all > 0) {
+            $new_no_all = sims_render_nomor_surat($format_nomor_sk, $seq_all, $tgl_all);
             if ($new_no_all !== $old_no_all) {
-                mysqli_query($conn, "UPDATE surat_keputusan SET no_surat = '$new_no_all' WHERE id = '$id_all'");
+                mysqli_query($conn, "UPDATE surat_keputusan SET no_surat = '" . mysqli_real_escape_string($conn, $new_no_all) . "' WHERE id = '" . mysqli_real_escape_string($conn, $id_all) . "'");
             }
         }
     }
@@ -68,19 +69,8 @@ if (isset($_POST['add'])) {
         }
     }
 
-    // Get the latest SK number for that specific year
-    $q_last_no = mysqli_query($conn, "SELECT no_surat FROM surat_keputusan WHERE YEAR(tgl_surat) = '$tahun' ORDER BY CAST(SUBSTRING_INDEX(no_surat, '/', 1) AS UNSIGNED) DESC LIMIT 1");
-    
-    if ($q_last_no && mysqli_num_rows($q_last_no) > 0) {
-        $last_no_row = mysqli_fetch_assoc($q_last_no);
-        $no_parts = explode('/', $last_no_row['no_surat']);
-        $last_no = isset($no_parts[0]) ? (int)$no_parts[0] : 0;
-        $next_no = str_pad($last_no + 1, 3, '0', STR_PAD_LEFT);
-    } else {
-        $next_no = '001';
-    }
-    
-    $no_surat = $next_no . '/MI.SF/SK/' . $romawi . '/' . $tahun;
+    $next_no = sims_next_nomor_surat($conn, 'surat_keputusan', $format_nomor_sk, $raw_tgl_surat);
+    $no_surat = sims_render_nomor_surat($format_nomor_sk, $next_no, $raw_tgl_surat);
 
     $query = "INSERT INTO surat_keputusan (tgl_surat, no_surat, tentang, menimbang, mengingat, memperhatikan, menetapkan, lampiran, nama_sk, file_lampiran) VALUES ('$tgl_surat', '$no_surat', '$tentang', '$menimbang', '$mengingat', '$memperhatikan', '$menetapkan', '$lampiran', '$nama_sk', '$file_lampiran_name')";
     if (mysqli_query($conn, $query)) {
@@ -114,10 +104,12 @@ if (isset($_POST['edit'])) {
     $q_current = mysqli_query($conn, "SELECT no_surat FROM surat_keputusan WHERE id='$id'");
     $d_current = mysqli_fetch_assoc($q_current);
     $old_no = $d_current['no_surat'];
-    $no_parts = explode('/', $old_no);
-    $prefix = $no_parts[0]; // Ambil nomor urutnya (misal: 001)
-    
-    $new_no_surat = $prefix . '/MI.SF/SK/' . $new_bulan_romawi . '/' . $new_tahun;
+    $seq = sims_extract_nomor_surat($old_no, $format_nomor_sk, $raw_tgl_surat);
+    if ($seq <= 0) {
+        $old_parts = explode('/', $old_no);
+        $seq = (int)($old_parts[0] ?? 0);
+    }
+    $new_no_surat = sims_render_nomor_surat($format_nomor_sk, $seq, $raw_tgl_surat);
 
     // Handle file upload (only if new file is uploaded)
     $file_lampiran_update = '';
@@ -131,7 +123,8 @@ if (isset($_POST['edit'])) {
         }
     }
 
-    $query = "UPDATE surat_keputusan SET no_surat='$new_no_surat', tgl_surat='$tgl_surat', tentang='$tentang', menimbang='$menimbang', mengingat='$mengingat', memperhatikan='$memperhatikan', menetapkan='$menetapkan', lampiran='$lampiran', nama_sk='$nama_sk' $file_lampiran_update WHERE id='$id'";
+    $no_surat_esc = mysqli_real_escape_string($conn, $new_no_surat);
+    $query = "UPDATE surat_keputusan SET no_surat='$no_surat_esc', tgl_surat='$tgl_surat', tentang='$tentang', menimbang='$menimbang', mengingat='$mengingat', memperhatikan='$memperhatikan', menetapkan='$menetapkan', lampiran='$lampiran', nama_sk='$nama_sk' $file_lampiran_update WHERE id='$id'";
     if (mysqli_query($conn, $query)) {
         // Ambil no_surat untuk log
         $q_log = mysqli_query($conn, "SELECT no_surat FROM surat_keputusan WHERE id='$id'");
@@ -196,14 +189,17 @@ if (isset($_POST['copy'])) {
     
     if ($q_last_no && mysqli_num_rows($q_last_no) > 0) {
         $last_no_row = mysqli_fetch_assoc($q_last_no);
-        $no_parts = explode('/', $last_no_row['no_surat']);
-        $last_no = isset($no_parts[0]) ? (int)$no_parts[0] : 0;
-        $next_no = str_pad($last_no + 1, 3, '0', STR_PAD_LEFT);
+        $seq_copy = sims_extract_nomor_surat($last_no_row['no_surat'], $format_nomor_sk, $raw_tgl_surat);
+        if ($seq_copy > 0) {
+            $next_no_copy = $seq_copy + 1;
+        } else {
+            $old_parts_copy = explode('/', $last_no_row['no_surat']);
+            $next_no_copy = (int)($old_parts_copy[0] ?? 0) + 1;
+        }
     } else {
-        $next_no = '001';
+        $next_no_copy = 1;
     }
-    
-    $no_surat = $next_no . '/MI.SF/SK/' . $romawi . '/' . $tahun;
+    $no_surat = sims_render_nomor_surat($format_nomor_sk, $next_no_copy, $raw_tgl_surat);
 
     $query = "INSERT INTO surat_keputusan (tgl_surat, no_surat, tentang, menimbang, mengingat, memperhatikan, menetapkan, lampiran, nama_sk, file_lampiran) SELECT '$tgl_surat', '$no_surat', tentang, menimbang, mengingat, memperhatikan, menetapkan, lampiran, '$nama_sk', '$file_lampiran_name' FROM surat_keputusan WHERE id='$copy_id'";
     if (mysqli_query($conn, $query)) {

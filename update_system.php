@@ -1,6 +1,6 @@
 <?php
 /**
- * Update Sistem - Download zip dari GitHub & extract
+ * Update Sistem - Download paket pembaruan & extract
  * Hanya bisa diakses oleh admin (cek session)
  */
 require_once 'session_init.php';

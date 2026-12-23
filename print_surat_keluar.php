@@ -287,7 +287,9 @@ if ($mode == 'landscape' && !in_array($surat['jenis_surat'], ['Undangan', 'Pembe
         ob_start();
         ?>
         <div class="ttd">
+            <?php if (!in_array($surat['jenis_surat'], ['Undangan', 'Pemberitahuan'], true)): ?>
             <p><?php echo tgl_indo($surat['tgl_surat']); ?></p>
+            <?php endif; ?>
             <p>Kepala Madrasah,</p>
             <?php 
             $ttd_tipe = isset($setting['ttd_tipe']) ? $setting['ttd_tipe'] : 'image';
