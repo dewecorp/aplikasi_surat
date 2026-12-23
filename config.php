@@ -1,30 +1,12 @@
 <?php
-$request_host = isset($_SERVER['HTTP_HOST']) ? strtolower((string)$_SERVER['HTTP_HOST']) : '';
-$is_local = $request_host === ''
-    || strpos($request_host, 'localhost') !== false
-    || strpos($request_host, '127.0.0.1') !== false
-    || strpos($request_host, '.test') !== false
-    || strpos($request_host, '.local') !== false;
-
-$host = getenv('DB_HOST') ?: 'localhost';
-$user = getenv('DB_USER') ?: ($is_local ? 'root' : 'kvzveyrg_sims');
-$pass = getenv('DB_PASS') ?: ($is_local ? '' : 'sultanfattah25');
-$db   = getenv('DB_NAME') ?: ($is_local ? 'sims' : 'kvzveyrg_sims');
-
-// Hosting sering aktifkan mysqli exception. Matikan agar migrasi otomatis tidak memutus halaman.
-mysqli_report(MYSQLI_REPORT_OFF);
-$conn = mysqli_connect($host, $user, $pass, $db);
-
-if (!$conn) {
-    die("Connection failed: " . mysqli_connect_error());
+// Database config dipisah ke database_config.php agar update aplikasi tidak mengubah akun database.
+$database_config = __DIR__ . '/database_config.php';
+if (!is_file($database_config)) {
+    die('Database configuration file missing. Upload database_config.php.');
 }
+require_once $database_config;
 
-// Set timezone
 date_default_timezone_set('Asia/Jakarta');
-// Ensure MySQL session uses Asia/Jakarta (WIB, UTC+07:00)
-if ($conn) {
-    @mysqli_query($conn, "SET time_zone = '+07:00'");
-}
 
 // Base URL
 // Deteksi HTTPS yang konsisten untuk cookie sesi dan redirect (termasuk di balik reverse proxy/CDN).

@@ -7,3 +7,4 @@ simad_sync_state.json
 *.sql
 *.bat
 sessions/
+database_config.php
