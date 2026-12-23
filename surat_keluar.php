@@ -307,9 +307,17 @@ if (isset($_POST['edit'])) {
     $alamat_wali = !empty($_POST['alamat_wali']) ? mysqli_real_escape_string($conn, $_POST['alamat_wali']) : NULL;
     $tujuan_pindah = !empty($_POST['tujuan_pindah']) ? mysqli_real_escape_string($conn, $_POST['tujuan_pindah']) : NULL;
 
-    // Nomor surat tidak berubah saat edit untuk menjaga konsistensi urutan
-    
-    $query = "UPDATE surat_keluar SET 
+    // Format nomor terbaru diterapkan saat surat lama diedit.
+    $q_old_no = @mysqli_query($conn, "SELECT no_surat FROM surat_keluar WHERE id='" . mysqli_real_escape_string($conn, $id) . "' LIMIT 1");
+    $old_no_data = $q_old_no ? mysqli_fetch_assoc($q_old_no) : null;
+    $seq_edit = $old_no_data ? sims_extract_nomor_surat($old_no_data['no_surat'], $format_nomor_surat, $tgl_surat) : 0;
+    if ($seq_edit <= 0 && $old_no_data && preg_match('/^(\\d+)\\//', $old_no_data['no_surat'], $m_edit)) {
+        $seq_edit = (int)$m_edit[1];
+    }
+    $new_no_edit = sims_render_nomor_surat($format_nomor_surat, $seq_edit, $tgl_surat);
+    $new_no_edit = mysqli_real_escape_string($conn, $new_no_edit);
+
+    $query = "UPDATE surat_keluar SET no_surat='$new_no_edit', 
               tgl_surat='$tgl_surat', 
               perihal='$perihal', 
               penerima='$penerima',
