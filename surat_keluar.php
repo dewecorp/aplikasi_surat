@@ -31,6 +31,8 @@ if ($lampiran_column === null) {
 
 // Format nomor surat dari Pengaturan
 $format_nomor_surat = sims_get_format_nomor($conn, 'format_nomor_surat', sims_default_format_nomor('keluar', $conn));
+// Sinkronkan surat lama agar mengikuti format terbaru.
+sims_sync_all_nomor_surat($conn, 'surat_keluar', $format_nomor_surat);
 
 // Handle Add
 if (isset($_POST['add'])) {

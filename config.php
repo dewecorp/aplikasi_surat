@@ -246,13 +246,54 @@ function sims_next_nomor_surat($conn, $table, $format, $tgl_surat) {
 }
 
 function sims_get_format_nomor($conn, $field, $default) {
+    $format = '';
     $q = @mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
     if ($q && ($r = mysqli_fetch_assoc($q))) {
-        if (isset($r[$field]) && trim((string)$r[$field]) !== '') {
-            return trim((string)$r[$field]);
+        if (isset($r[$field])) {
+            $format = trim((string)$r[$field]);
         }
     }
-    return $default;
+    if ($format === '') {
+        $format = $default;
+    }
+
+    // Format lama tanpa singkatan wajib diperbaiki sebelum dipakai.
+    $abbrev = sims_get_singkatan($conn);
+    if ($abbrev !== '' && preg_match('/^\{nomor(?::\d{1,2})?\}\/\{romawi\}\/\{tahun\}$/i', $format)) {
+        $format = preg_replace('/\/(?=\{romawi\})/i', '/' . $abbrev, $format, 1);
+        $safe = mysqli_real_escape_string($conn, $format);
+        $column = $field === 'format_nomor_sk' ? 'format_nomor_sk' : 'format_nomor_surat';
+        if (sims_column_exists($conn, $column)) {
+            @mysqli_query($conn, "UPDATE pengaturan SET `$column`='$safe'");
+        }
+    }
+    return $format;
+}
+
+// Terapkan format baru ke semua nomor lama. Urutan nomor tetap dari bagian pertama.
+function sims_sync_all_nomor_surat($conn, $table, $format) {
+    if (!in_array($table, ['surat_keluar', 'surat_keputusan'], true)) {
+        return;
+    }
+    $q = @mysqli_query($conn, "SELECT id, no_surat, tgl_surat FROM `$table`");
+    if (!$q) {
+        return;
+    }
+    while ($row = mysqli_fetch_assoc($q)) {
+        $seq = sims_extract_nomor_surat($row['no_surat'], $format, $row['tgl_surat']);
+        if ($seq <= 0 && preg_match('/^(\d+)\//', (string)$row['no_surat'], $m)) {
+            $seq = (int)$m[1];
+        }
+        if ($seq <= 0) {
+            continue;
+        }
+        $new_no = sims_render_nomor_surat($format, $seq, $row['tgl_surat']);
+        if ($new_no !== $row['no_surat']) {
+            $safe = mysqli_real_escape_string($conn, $new_no);
+            $id = (int)$row['id'];
+            @mysqli_query($conn, "UPDATE `$table` SET no_surat='$safe' WHERE id=$id");
+        }
+    }
 }
 
 // Function to properly format names with academic titles

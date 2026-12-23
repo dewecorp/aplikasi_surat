@@ -4,6 +4,8 @@ include 'config.php';
 
 // Format nomor surat keputusan dari Pengaturan
 $format_nomor_sk = sims_get_format_nomor($conn, 'format_nomor_sk', sims_default_format_nomor('sk', $conn));
+// Sinkronkan SK lama agar mengikuti format terbaru.
+sims_sync_all_nomor_surat($conn, 'surat_keputusan', $format_nomor_sk);
 
 // Migration: Check and add created_at column if not exists
 $q_check_col = @mysqli_query($conn, "SHOW COLUMNS FROM surat_keputusan LIKE 'created_at'");

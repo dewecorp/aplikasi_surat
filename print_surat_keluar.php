@@ -25,11 +25,17 @@ $query = mysqli_query($conn, "SELECT * FROM surat_keluar WHERE id='$id'");
 $surat = mysqli_fetch_assoc($query);
 
 $q_set = mysqli_query($conn, "SELECT * FROM pengaturan LIMIT 1");
-$setting = mysqli_fetch_assoc($q_set);
+$setting = mysqli_fetch_assoc($q_set) ?: [];
 
 if (!$surat) {
     exit("Surat tidak ditemukan");
 }
+$format_nomor_cetak = sims_get_format_nomor($conn, 'format_nomor_surat', sims_default_format_nomor('keluar', $conn));
+$seq_cetak = sims_extract_nomor_surat($no_surat_cetak, $format_nomor_cetak, $surat['tgl_surat']);
+if ($seq_cetak <= 0 && preg_match('/^(\d+)\//', $no_surat_cetak, $m_cetak)) {
+    $seq_cetak = (int)$m_cetak[1];
+}
+$no_surat_cetak = sims_render_nomor_surat($format_nomor_cetak, $seq_cetak, $surat['tgl_surat']);
 
 $nama_madrasah_body = ucwords(strtolower($setting['nama_madrasah'] ?? ''));
 $nama_madrasah_body = preg_replace_callback('/\bmi\b/i', function () {
@@ -48,7 +54,7 @@ if ($mode == 'landscape' && !in_array($surat['jenis_surat'], ['Undangan', 'Pembe
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Surat <?php echo $surat['jenis_surat']; ?> (<?php echo str_replace(['/', '\\'], '-', $surat['no_surat']); ?>)</title>
+    <title>Surat <?php echo $surat['jenis_surat']; ?> (<?php echo str_replace(['/', '\\'], '-', $no_surat_cetak); ?>)</title>
     <style>
         <?php if ($mode == 'landscape'): ?>
         @page {
@@ -294,7 +300,7 @@ if ($mode == 'landscape' && !in_array($surat['jenis_surat'], ['Undangan', 'Pembe
             <?php 
             $ttd_tipe = isset($setting['ttd_tipe']) ? $setting['ttd_tipe'] : 'image';
             if ($ttd_tipe == 'qr'): 
-                $qr_content = "Validasi Surat\nNomor: " . $surat['no_surat'] . "\nTanggal: " . tgl_indo($surat['tgl_surat']) . "\nKepala: " . $setting['kepala_madrasah'];
+                $qr_content = "Validasi Surat\nNomor: " . $no_surat_cetak . "\nTanggal: " . tgl_indo($surat['tgl_surat']) . "\nKepala: " . $setting['kepala_madrasah'];
                 $qr_url = "https://quickchart.io/qr?text=" . urlencode($qr_content) . "&size=120";
             ?>
                 <br>
@@ -344,7 +350,7 @@ if ($mode == 'landscape' && !in_array($surat['jenis_surat'], ['Undangan', 'Pembe
             <?php if ($surat['jenis_surat'] == 'Tugas'): ?>
                 <div style="text-align: center; margin-bottom: 20px;">
                     <h3 style="margin: 0; text-decoration: underline; font-weight: bold;">SURAT TUGAS</h3>
-                    <p style="margin: 0;">Nomor : <?php echo $surat['no_surat']; ?></p>
+                    <p style="margin: 0;">Nomor : <?php echo $no_surat_cetak; ?></p>
                 </div>
                 
                 <div style="margin-left: 0;">
@@ -432,7 +438,7 @@ if ($mode == 'landscape' && !in_array($surat['jenis_surat'], ['Undangan', 'Pembe
                 <?php if ($surat['jenis_surat'] == 'Keterangan Pindah'): ?>
                     <div style="text-align: center; margin-bottom: 20px;">
                         <h3 style="margin: 0; text-decoration: underline; font-weight: bold;">SURAT KETERANGAN PINDAH SEKOLAH</h3>
-                        <p style="margin: 0;">Nomor : <?php echo $surat['no_surat']; ?></p>
+                        <p style="margin: 0;">Nomor : <?php echo $no_surat_cetak; ?></p>
                         
                         <p style="margin-top: 20px; text-align: justify;">
                             Yang bertanda tangan di bawah ini Kepala <?php echo ucwords(strtolower($setting['nama_madrasah'])); ?> Menerangkan:
@@ -443,7 +449,7 @@ if ($mode == 'landscape' && !in_array($surat['jenis_surat'], ['Undangan', 'Pembe
                         <tr>
                             <td width="10%">Nomor</td>
                             <td width="2%">:</td>
-                            <td width="48%"><?php echo $surat['no_surat']; ?></td>
+                            <td width="48%"><?php echo $no_surat_cetak; ?></td>
                             <td width="40%" style="text-align: right;">
                                 <?php echo tgl_indo($surat['tgl_surat']); ?>
                             </td>
