@@ -122,22 +122,8 @@ function sims_column_exists($conn, $col) {
 }
 
 function sims_default_format_nomor($jenis = 'keluar', $conn = null) {
-    $abbrev = null;
-    if ($conn) {
-        $abbrev = sims_get_singkatan($conn);
-    }
+    $abbrev = $conn ? sims_get_singkatan($conn) : null;
     if ($abbrev === null || $abbrev === '') {
-        // Fallback: ambil singkatan dari format_nomor_surat yang tersimpan.
-        $stored = null;
-        if ($conn) {
-            $stored = sims_get_format_nomor($conn, 'format_nomor_surat', null);
-        }
-        if (is_string($stored) && preg_match('#^\{nomor\}/([^/]+)/#', $stored, $m)) {
-            $abbrev = trim($m[1]);
-        }
-    }
-    if ($abbrev === null || $abbrev === '') {
-        // Tidak ada singkatan: default tanpa bagian singkatan.
         return $jenis === 'sk' ? '{nomor}/SK/{romawi}/{tahun}' : '{nomor}/{romawi}/{tahun}';
     }
     return $jenis === 'sk'

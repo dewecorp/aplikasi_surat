@@ -64,7 +64,7 @@ if (isset($_POST['update'])) {
                 . "'";
         }
     }
-    $query_str = "UPDATE pengaturan SET " . implode(', ', $set_clause) . " WHERE id='$id'";
+    $query_str = "UPDATE pengaturan SET " . implode(', ', $set_clause);
 
     $allowed_ext = ['jpg', 'jpeg', 'png', 'gif'];
 
@@ -113,9 +113,8 @@ if (isset($_POST['update'])) {
     $bg_login = process_upload_pengaturan('background_login', 'bg', 'assets/images/', $allowed_ext);
     if ($bg_login) $query_str .= ", background_login='$bg_login'";
 
-    $query_str .= " WHERE id='$id'";
 
-    if (mysqli_query($conn, $query_str)) {
+    if (mysqli_query($conn, $query_str . " WHERE id='$id'")) {
         $_SESSION['success'] = "Pengaturan berhasil disimpan";
     } else {
         $_SESSION['error'] = "Gagal menyimpan pengaturan: " . mysqli_error($conn);
